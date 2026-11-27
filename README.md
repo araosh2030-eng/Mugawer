@@ -4,110 +4,152 @@ index 0000000..0000000
 --- a/dev/null
 +++ b/root/Mugawer/README.md
 copilot:whole-file-v1
-@@ -1,0 +1,201 @@
+@@ -1,0 +1,248 @@
 +# Mugawer (مُجاور)
 +
-+Mugawer is an Egyptian neighborhood recycling marketplace. It connects households and businesses with recyclable waste collectors and recycling factories, with live material prices, neighborhood pickup clustering, transparent rewards, and role-specific dashboards.
++Mugawer is an Egyptian neighborhood recycling marketplace that connects citizens,
++businesses, collectors, and recycling factories. It combines live material
++pricing, pickup coordination, transparent wallet rewards, and role-specific
++dashboards.
 +
-+- **Public website:** marketing, services, citizen registration, and business discovery
-+- **Citizen app:** `/b/*` - sell waste, browse listings and offers, manage deals, wallet, chat, and account settings
-+- **Business app:** `/c/*` - restaurant and shop requests, branches, subscriptions, reports, wallet, and account management
-+- **Backend:** Express REST API, SQLite persistence, sessions, CSRF/rate-limit protection, idempotency, caching, and a double-entry money ledger
++- **Public website:** services, recycling information, citizen registration, and business discovery
++- **Citizen app:** sell waste, browse offers, manage deals, chat, track wallet balance, and update account details
++- **Business app:** create disposal requests, manage branches and subscriptions, review reports, and handle wallet activity
++- **Backend:** Express REST API, SQLite persistence, signed sessions, security middleware, caching, idempotency, and a double-entry ledger
 +
-+## Architecture Map
++## Architecture
 +
-+```mermaid
-+flowchart TB
-+    Browser["Browser<br/>Arabic / English<br/>Light / Dark"] --> App["React 19 SPA"]
++Mugawer uses a lightweight monolithic architecture: React is served by the same
++Node/Bun process as the Express API. This keeps local setup simple while
++preserving clear boundaries between public, citizen, business, and infrastructure
++concerns.
 +
-+    subgraph Frontend["Frontend - src/"]
-+        App --> Router["App.tsx<br/>Public / Citizen / Business routing"]
-+        Router --> Public["pages/<br/>Public marketing site"]
-+        Router --> Citizen["citizen/<br/>CitizenAuthContext + CitizenApp"]
-+        Router --> Business["business/<br/>BusinessContext + BusinessApp"]
-+        Public --> Shared["components, context, services, lib, data"]
-+        Citizen --> CitizenAPI["citizen/api.ts"]
-+        Business --> BusinessAPI["business/api.ts"]
-+    end
-+
-+    CitizenAPI --> API["Express API"]
-+    BusinessAPI --> API
-+    Shared --> API
-+
-+    subgraph Backend["Backend - server.ts + server/"]
-+        API --> Auth["Auth and sessions"]
-+        API --> CitizenRoutes["Citizen and marketplace routes"]
-+        API --> BusinessModule["modules/business/routes.ts"]
-+        API --> Middleware["middleware/<br/>security, rate limit, CSRF, logging, idempotency"]
-+        Auth --> DB["SQLite database"]
-+        CitizenRoutes --> DB
-+        BusinessModule --> DB
-+        CitizenRoutes --> Ledger["ledger.ts<br/>Wallet and transactions"]
-+        BusinessModule --> Ledger
-+        Ledger --> DB
-+    end
-+
-+    DB --> SQLite[("data/mugawer.sqlite")]
-+    API --> Gemini["Gemini API<br/>GEMINI_API_KEY"]
++```text
++Mugawer
++├── Browser / Presentation
++│   ├── Public website
++│   ├── Citizen application (/b/*)
++│   └── Business application (/c/*)
++│
++├── Application Shell
++│   ├── React routing and providers
++│   ├── Authentication contexts
++│   ├── Shared UI and domain components
++│   └── API clients
++│
++├── Express API
++│   ├── Authentication and session routes
++│   ├── Citizen and marketplace routes
++│   ├── Business module routes
++│   ├── Security and reliability middleware
++│   └── Gemini integration
++│
++├── Domain Services
++│   ├── Database access
++│   ├── Wallet and ledger operations
++│   ├── Pricing and points rules
++│   ├── Validation and pagination
++│   └── Cache and HTTP clients
++│
++└── Persistence
++    ├── SQLite database
++    ├── Database backups
++    └── Static assets
 +```
 +
-+### Request Flow
-+
 +```mermaid
-+sequenceDiagram
-+    participant U as Browser
-+    participant R as React / AppContext
-+    participant E as Express API
-+    participant M as Middleware
-+    participant S as Services / Modules
-+    participant D as SQLite
-+
-+    U->>R: Navigate or submit an action
-+    R->>E: Fetch /api or /api/v1/business
-+    E->>M: Security, CSRF, auth, timeout, rate limit
-+    M->>S: Dispatch to citizen routes or business module
-+    S->>D: Read or write data
-+    D-->>S: Result
-+    S-->>R: JSON response
-+    R-->>U: Update UI
++flowchart LR
++    B["Browser"] --> A["React 19 SPA"]
++    A --> P["Public pages"]
++    A --> C["Citizen app"]
++    A --> R["Business app"]
++    P --> API["Express API"]
++    C --> API
++    R --> API
++    API --> MW["Security middleware"]
++    MW --> D["Domain routes and services"]
++    D --> DB[("SQLite")]
++    D --> AI["Gemini API"]
 +```
 +
-+## Repository Layout
++### Request flow
++
++1. React pages and app shells call the frontend API clients.
++2. Express applies security, CSRF, authentication, timeout, rate-limit, and idempotency middleware.
++3. Citizen routes or the business module validate and process the request.
++4. Domain services read or write SQLite and perform financial/point calculations.
++5. JSON responses update React context and the active screen.
++
++## Repository layout
 +
 +```text
 +.
-+├── src/
-+│   ├── App.tsx                 # Top-level routing and providers
-+│   ├── pages/                  # Public pages
-+│   ├── citizen/                # Citizen app, pages, state, and API client
-+│   ├── business/               # Business app, pages, state, and API client
-+│   ├── components/             # Shared UI components
-+│   ├── context/                # Global language, theme, and navigation state
-+│   ├── services/               # Frontend integrations
-+│   ├── lib/                    # Shared client-side rules and utilities
-+│   ├── config/                 # Frontend domain configuration
-+│   └── data/                   # Static and localization data
-+├── server.ts                   # Express app, API routes, Vite/static hosting
++├── src/                         # React application
++│   ├── App.tsx                  # Root providers and route composition
++│   ├── main.tsx                 # Browser entry point
++│   ├── pages/                   # Public website pages
++│   ├── citizen/                 # Citizen app shell, pages, state, and API client
++│   ├── business/                # Business app shell, pages, state, and API client
++│   ├── components/              # Shared UI components
++│   ├── context/                 # Global application state
++│   ├── config/                  # Business plans and recyclable catalog
++│   ├── data/                    # Demo data and translations
++│   ├── lib/                     # Client-side rules and utilities
++│   ├── services/                # Browser integrations
++│   ├── utils/                   # Calculations and client tests
++│   └── assets/                  # Source images
++├── server.ts                    # Express app and API composition
 +├── server/
-+│   ├── db.ts                   # SQLite schema and database access
-+│   ├── ledger.ts               # Financial ledger operations
-+│   ├── cache.ts                # TTL cache
-+│   ├── config/                 # Backend configuration
-+│   ├── middleware/             # Security, auth, logging, limits, and idempotency
-+│   ├── modules/business/       # Restaurant and shop API module
-+│   └── *.test.ts               # Security, ledger, scale, and business tests
++│   ├── db.ts                    # SQLite connection and schema
++│   ├── seed.ts                  # Seed and reset behavior
++│   ├── ledger.ts                # Double-entry wallet ledger
++│   ├── cache.ts                 # TTL cache
++│   ├── pagination.ts            # Shared pagination helpers
++│   ├── httpClient.ts            # Server HTTP integration
++│   ├── config/
++│   │   └── rateLimits.ts        # Route-specific limits
++│   ├── middleware/
++│   │   ├── security.ts          # Headers and CSRF protection
++│   │   ├── rateLimit.ts         # Request rate limiting
++│   │   ├── idempotency.ts       # Idempotent write handling
++│   │   └── requestLogger.ts     # Request logging
++│   └── modules/
++│       └── business/
++│           ├── routes.ts        # Business HTTP routes
++│           ├── service.ts       # Business use cases
++│           ├── queries.ts       # Database queries
++│           └── validation.ts    # Business input validation
 +├── scripts/
-+│   ├── db-seed.ts              # Seed local database
-+│   ├── db-backup.ts            # Back up SQLite database
-+│   └── ledger-check.ts         # Validate ledger balances
-+├── docs/                       # Requirements, design, engineering, and workflows
-+├── data/                       # Local SQLite database and backups
-+├── public/                     # Public static assets
-+├── vite.config.ts              # React and Tailwind build configuration
-+└── package.json                # Dependencies and project commands
++│   ├── db-seed.ts               # Seed local SQLite data
++│   ├── db-backup.ts             # Back up SQLite data
++│   └── ledger-check.ts          # Verify ledger integrity
++├── docs/                        # Product, design, requirements, and engineering docs
++├── data/
++│   ├── mugawer.sqlite           # Local SQLite database
++│   └── backups/                 # Timestamped database backups
++├── public/                      # Public static files and images
++├── .env.example                 # Environment variable template
++├── vite.config.ts               # Vite and Tailwind configuration
++├── tsconfig.json                # TypeScript configuration
++└── package.json                 # Dependencies and project commands
 +```
 +
-+## Technology Stack
++### Frontend boundaries
++
++- `src/pages` owns the public marketing and discovery experience.
++- `src/citizen` owns citizen routes, authentication state, pages, and API calls.
++- `src/business` owns business routes, authentication state, pages, and API calls.
++- `src/components`, `src/context`, `src/lib`, and `src/config` contain cross-role UI and domain behavior.
++
++### Backend boundaries
++
++- `server.ts` creates the Express app, registers routes, and serves Vite in development or static output in production.
++- `server/middleware` protects and observes HTTP requests.
++- `server/modules/business` follows a routes, service, validation, and queries structure.
++- `server/db.ts` owns schema setup and database access.
++- `server/ledger.ts` owns wallet credits, debits, and transaction integrity.
++
++## Technology stack
 +
 +| Area | Technology |
 +| --- | --- |
@@ -120,13 +162,13 @@ copilot:whole-file-v1
 +| Maps and QR | Leaflet, Geolocation API, QRCode, jsQR |
 +| AI integration | Google Gemini API |
 +
-+## Local Development
++## Local development
 +
 +### Prerequisites
 +
 +- Node.js 22 or later
 +- Bun or npm
-+- A terminal with TypeScript execution support
++- TypeScript execution support
 +
 +### Setup
 +
@@ -139,9 +181,10 @@ copilot:whole-file-v1
 +bun run dev
 +```
 +
-+The server listens on `http://localhost:3000` by default. Set `PORT` to change the port.
++The application listens on `http://localhost:3000` by default. Set `PORT` to
++change it.
 +
-+For an npm-based setup:
++For npm:
 +
 +```bash
 +npm install
@@ -149,53 +192,57 @@ copilot:whole-file-v1
 +npm run dev
 +```
 +
-+### Environment
++### Environment variables
 +
 +| Variable | Purpose |
 +| --- | --- |
 +| `GEMINI_API_KEY` | Enables Gemini API calls |
-+| `APP_URL` | Public app URL used for self-referential links and callbacks |
-+| `PORT` | Express listening port; defaults to `3000` |
++| `APP_URL` | Public application URL |
++| `PORT` | Express port; defaults to `3000` |
 +| `NODE_ENV` | `development` or `production` |
-+| `MUGAWER_DB_PATH` | Optional custom SQLite database path |
-+| `CSP_FRAME_ANCESTORS` | Optional CSP frame-ancestor configuration |
-+| `DISABLE_HMR` | Disables Vite file watching/HMR in AI Studio environments |
++| `MUGAWER_DB_PATH` | Custom SQLite database path |
++| `CSP_FRAME_ANCESTORS` | CSP frame-ancestor configuration |
++| `DISABLE_HMR` | Disables Vite HMR in compatible environments |
 +
-+## Available Commands
++## Commands
 +
 +| Command | Purpose |
 +| --- | --- |
 +| `bun run dev` | Start Express with Vite middleware |
 +| `bun run build` | Build the React app into `dist/` |
 +| `bun run preview` | Preview the Vite build |
-+| `bun run start` | Start the server with Node |
++| `bun run start` | Start the production server |
 +| `bun run lint` | Run the TypeScript type checker |
-+| `bun run db:seed` | Seed or refresh the SQLite database |
-+| `bun run db:backup` | Create a database backup |
++| `bun run db:seed` | Seed or refresh SQLite |
++| `bun run db:backup` | Create a timestamped backup |
 +| `bun run ledger:check` | Check ledger integrity |
-+| `bun test server/*.test.ts` | Run the server test suite |
++| `bun test server/*.test.ts` | Run server tests |
 +
-+## Data and Persistence
++## Data and persistence
 +
-+SQLite is the default data store. The database location is `data/mugawer.sqlite`, unless `MUGAWER_DB_PATH` is set. Backups are stored in `data/backups/`.
++SQLite is the default store. Its location is `data/mugawer.sqlite`, unless
++`MUGAWER_DB_PATH` is set. Timestamped backups are written under
++`data/backups/`.
 +
-+The server owns schema setup and seed behavior through `server/db.ts` and `server/seed.ts`. The ledger maintains wallet and transaction records for citizen and business workflows.
++The server owns schema setup and seed behavior through `server/db.ts` and
++`server/seed.ts`. The ledger maintains wallet and transaction records for citizen
++and business workflows.
 +
-+> Avoid committing real user data or production database files. Use seeded or anonymized data in development and backups.
++> Do not commit real user data or production database files. Use seeded or
++> anonymized data for local development.
 +
-+## API Areas
++## API areas
 +
-+The main API is grouped around:
-+
-+- Authentication: registration, login, logout, session, CSRF, and username checks
-+- Citizen operations: profile, sell requests, listings, cart, chats, deals, wallet, points, and account deletion
++- Authentication: registration, login, logout, sessions, CSRF, and username checks
++- Citizen operations: profile, sell requests, listings, cart, chat, deals, wallet, points, and account deletion
 +- Catalog and marketplace: recyclable materials, offers, listings, and suggestions
-+- Business operations: `/api/v1/business/*`
++- Business operations: dashboard, disposal requests, subscriptions, branches, coupons, referrals, reports, wallet, and support
 +- Health: `/api/health`
 +
-+Business routes cover registration and login, dashboard, waste requests and estimates, subscription plans, coupons, referrals, analytics, reports and CSV export, branches, wallet, account settings, and support.
++Business APIs are grouped under `/api/v1/business/*`; citizen and shared APIs are
++registered under `/api`.
 +
-+## Product Documentation
++## Product documentation
 +
 +- [Project overview](docs/01-project-overview.md)
 +- [Brand and design](docs/02-brand-and-design.md)
